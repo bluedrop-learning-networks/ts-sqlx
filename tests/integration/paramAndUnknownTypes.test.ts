@@ -17,9 +17,9 @@ describe('variable params and unknown declared types', () => {
   let overrideDiagnostics: Diagnostic[];
   const source = fs.readFileSync(fixturePath, 'utf8');
 
-  // Diagnostics whose range starts inside `export const <name> = ...;`
+  // Diagnostics whose range starts inside `export const <name> = ...;` or the first statement of `export function <name>`
   const diagnosticsFor = (name: string, from: Diagnostic[] = diagnostics) => {
-    const start = source.indexOf(`export const ${name} =`);
+    const start = source.search(new RegExp(`export (const|function) ${name}\\b`));
     expect(start).toBeGreaterThanOrEqual(0);
     const end = source.indexOf(';\n', start);
     return from
@@ -116,6 +116,12 @@ describe('variable params and unknown declared types', () => {
   it('rejects a plain string for an enum parameter', () => {
     expect(diagnosticsFor('stringForEnum')).toEqual([
       "TS004: Type mismatch for status: expected 'draft' | 'published' | 'archived', got string",
+    ]);
+  });
+
+  it('checks a generic param by its constraint', () => {
+    expect(diagnosticsFor('genericStringForInt')).toEqual([
+      'TS004: Type mismatch for age: expected number, got string',
     ]);
   });
 

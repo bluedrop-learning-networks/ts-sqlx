@@ -22,7 +22,6 @@ declare const aliasedStatus: OrderStatus;
 enum StatusEnum { Draft = "draft", Archived = "archived" }
 declare const tsEnumStatus: StatusEnum;
 declare const brandedAge: number & { __brand: "Age" };
-declare function generic<T extends number>(value: T): T;
 declare const templated: `user-${string}`;
 declare const ages: number[];
 declare const maybeAges: (number | null)[];
@@ -68,7 +67,12 @@ export const inlineUndefined = db.one<{ id: string }>("SELECT id FROM users WHER
 export const aliasForEnum = db.one<{ id: number }>("SELECT id FROM orders WHERE status = $1", [aliasedStatus]);
 export const tsEnumForEnum = db.one<{ id: number }>("SELECT id FROM orders WHERE status = $1", [tsEnumStatus]);
 export const brandedNumber = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [brandedAge]);
-export const genericNumber = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [generic(5)]);
+export function genericNumber<T extends number>(value: T) {
+  return db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [value]);
+}
+export function genericStringForInt<T extends string>(value: T) {
+  return db.one<{ id: string }>("SELECT id FROM users WHERE age = $1", [value]);
+}
 export const templateLiteral = db.one<{ id: string }>("SELECT id FROM users WHERE email = $1", [templated]);
 export const numberArray = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE int_array = $1", [ages]);
 export const nullableNumberArray = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE int_array = $1", [maybeAges]);
