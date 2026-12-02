@@ -34,7 +34,7 @@ function elementParam(param: InferredParam): InferredParam {
   return {
     ...param,
     isArray: false,
-    tsType: param.enumLabels ? param.tsType : param.tsType.replace(/\[\]$/, ''),
+    tsType: param.tsType.replace(/\[\]$/, ''),
   };
 }
 
