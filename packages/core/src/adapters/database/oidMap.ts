@@ -58,10 +58,6 @@ const OID_MAP: Record<number, string> = {
   1185: '_timestamptz',
   1187: '_interval',
   1270: '_timetz',
-  1561: '_bit',
-  1563: '_varbit',
-  143: '_xml',
-  3643: '_tsvector',
 };
 
 export function oidToTypeName(oid: number): string {

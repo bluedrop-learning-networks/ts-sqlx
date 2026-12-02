@@ -12,6 +12,13 @@ describe('oidToTypeName', () => {
   it('returns unknown for unmapped OIDs', () => {
     expect(oidToTypeName(99999)).toBe('unknown');
   });
+
+  it('leaves arrays unmapped when node-postgres returns them as one string', () => {
+    // pg-types has no array parser for these, so `xml[]` comes back as the text '{<a/>}', not a string[]
+    for (const oid of [143, 1561, 1563, 3643]) {
+      expect(oidToTypeName(oid)).toBe('unknown');
+    }
+  });
 });
 
 describe('tsTypeFromPgType', () => {
