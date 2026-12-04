@@ -269,7 +269,13 @@ function describeParamType(type: Type): ParamTypeMember[] {
       add({ kind: 'type', text: 'string' });
     } else if (t.isArray() || t.isReadonlyArray()) {
       const element = t.getArrayElementType() ?? t.getTypeArguments()[0];
-      add(element ? { kind: 'array', element: describeParamType(element) } : { kind: 'type', text: typeName(t) });
+      // An element that holds arrays keeps its printed text. Describing it would never end on `type Json = Json[] | ...`
+      const nested = element && (element.isUnion() ? element.getUnionTypes() : [element]).some((e) => e.isArray() || e.isReadonlyArray());
+      add(
+        element
+          ? { kind: 'array', element: nested ? [{ kind: 'type', text: element.getText() }] : describeParamType(element) }
+          : { kind: 'type', text: typeName(t) },
+      );
     } else if (t.getProperty('toPostgres')) {
       // pg-promise and node-postgres send what the value's own toPostgres returns
       add({ kind: 'type', text: 'any' });
