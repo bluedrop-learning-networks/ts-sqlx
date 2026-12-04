@@ -2,7 +2,6 @@ import { describe, it, expect } from 'vitest';
 import {
   formatParamType,
   isParamCompatible,
-  paramTypeFromText,
   type ParamTypeMember,
 } from '@bluedrop-learning-networks/ts-sqlx-core/paramTypes.js';
 import type { InferredParam } from '@bluedrop-learning-networks/ts-sqlx-core/types.js';
@@ -116,16 +115,6 @@ describe('isParamCompatible', () => {
     expect(isParamCompatible([t('string')], param('jsonb', 'unknown'))).toBe(true);
     expect(isParamCompatible([t('number')], param('json', 'unknown'))).toBe(true);
     expect(isParamCompatible([t('number')], param('address', 'unknown'))).toBe(true);
-  });
-});
-
-describe('paramTypeFromText', () => {
-  it('reads literals', () => {
-    expect(paramTypeFromText('"a|b"')).toEqual([lit('a|b')]);
-    expect(paramTypeFromText("'it\\'s'")).toEqual([lit("it's")]);
-    expect(paramTypeFromText('-1.5')).toEqual([t('number')]);
-    expect(paramTypeFromText('1e3')).toEqual([t('number')]);
-    expect(paramTypeFromText('true')).toEqual([t('boolean')]);
   });
 });
 

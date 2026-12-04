@@ -9,7 +9,7 @@ import { DbInferrer } from './dbInferrer.js';
 import { extractNullabilityHints } from './hintExtractor.js';
 import { compareTypes, generateTypeAnnotation } from './typeComparator.js';
 import { perf } from './perf.js';
-import { formatParamType, isParamCompatible, paramTypeFromText, type ParamTypeMember } from './paramTypes.js';
+import { formatParamType, isParamCompatible } from './paramTypes.js';
 
 export class DiagnosticsEngine {
   private queryDetector: QueryDetector;
@@ -173,24 +173,22 @@ export class DiagnosticsEngine {
       inferredColumns = inferred.columns;
 
       // TS004: Type mismatch between TS param types and inferred SQL param types
-      if (indexedParams.length > 0 && query.paramsText && inferred.params.length > 0) {
-        const elementTypes = inferElementTypes(query.paramsText, query.paramsElementTypes);
-        if (elementTypes) {
-          for (let i = 0; i < Math.min(elementTypes.length, inferred.params.length); i++) {
-            const inferredParam = inferred.params[i];
-            const tsType = elementTypes[i];
-            if (tsType && !isParamCompatible(tsType, inferredParam)) {
-              // Find the SQL column name this param is used with
-              const paramColName = findParamColumnName(query.sqlText, i + 1);
-              diagnostics.push({
-                code: 'TS004',
-                severity: 'error',
-                message: paramColName
-                  ? `Type mismatch for ${paramColName}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`
-                  : `Type mismatch for parameter $${i + 1}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`,
-                range: query.position,
-              });
-            }
+      const elementTypes = query.paramsElementTypes;
+      if (indexedParams.length > 0 && elementTypes && inferred.params.length > 0) {
+        for (let i = 0; i < Math.min(elementTypes.length, inferred.params.length); i++) {
+          const inferredParam = inferred.params[i];
+          const tsType = elementTypes[i];
+          if (!isParamCompatible(tsType, inferredParam)) {
+            // Find the SQL column name this param is used with
+            const paramColName = findParamColumnName(query.sqlText, i + 1);
+            diagnostics.push({
+              code: 'TS004',
+              severity: 'error',
+              message: paramColName
+                ? `Type mismatch for ${paramColName}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`
+                : `Type mismatch for parameter $${i + 1}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`,
+              range: query.position,
+            });
           }
         }
       }
@@ -353,56 +351,6 @@ function splitTopLevel(text: string): string[] {
   }
 
   return parts;
-}
-
-/**
- * The type of each element of the params array: from the type checker when the params argument
- * is an array literal or a tuple, otherwise from the literal text of each element.
- */
-function inferElementTypes(
-  paramsText: string | undefined,
-  paramsElementTypes: ParamTypeMember[][] | undefined,
-): ParamTypeMember[][] | undefined {
-  if (paramsElementTypes) {
-    return paramsElementTypes;
-  }
-
-  if (paramsText) {
-    const trimmed = paramsText.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      const inner = trimmed.slice(1, -1).trim();
-      if (inner === '') return [];
-      const elements = splitTopLevel(inner).map((el) => el.trim());
-      // A spread hides how many values, and of what type, land at each position
-      if (elements.some((el) => el.startsWith('...'))) return undefined;
-      return elements.map(inferLiteralType);
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Infer the TS type of a literal value from its text representation.
- */
-function inferLiteralType(text: string): ParamTypeMember[] {
-  if (text.startsWith('"') || text.startsWith("'")) {
-    return paramTypeFromText(text);
-  }
-  if (text.startsWith('`')) {
-    return [{ kind: 'type', text: 'string' }];
-  }
-  if (text === 'true' || text === 'false' || text === 'null' || text === 'undefined') {
-    return paramTypeFromText(text);
-  }
-  if (/^-?\d+(\.\d+)?$/.test(text)) {
-    return [{ kind: 'type', text: 'number' }];
-  }
-  if (text.startsWith('{')) {
-    return [{ kind: 'type', text: 'object' }];
-  }
-  // Identifiers and nested arrays carry no type in their text, so they are not checked
-  return [{ kind: 'type', text: 'any' }];
 }
 
 /**

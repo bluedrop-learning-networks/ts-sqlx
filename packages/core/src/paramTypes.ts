@@ -26,20 +26,6 @@ export function formatParamType(members: ParamTypeMember[]): string {
     .join(' | ');
 }
 
-/** Reads a type written as text (tuple types, literal inference) into members. */
-export function paramTypeFromText(text: string): ParamTypeMember[] {
-  const trimmed = text.trim();
-  if (/^"(?:[^"\\]|\\.)*"$/.test(trimmed)) {
-    return [{ kind: 'string-literal', value: JSON.parse(trimmed) as string }];
-  }
-  if (/^'(?:[^'\\]|\\.)*'$/.test(trimmed)) {
-    return [{ kind: 'string-literal', value: trimmed.slice(1, -1).replace(/\\(.)/g, '$1') }];
-  }
-  if (/^-?\d+(\.\d+)?(e[+-]?\d+)?$/i.test(trimmed)) return [{ kind: 'type', text: 'number' }];
-  if (trimmed === 'true' || trimmed === 'false') return [{ kind: 'type', text: 'boolean' }];
-  return [{ kind: 'type', text: trimmed }];
-}
-
 function isNullish(member: ParamTypeMember): boolean {
   return member.kind === 'type' && (member.text === 'null' || member.text === 'undefined');
 }

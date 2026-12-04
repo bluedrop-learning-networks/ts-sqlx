@@ -54,6 +54,9 @@ describe('variable params and unknown declared types', () => {
     'nullableVariable',
     'optionalVariable',
     'mixedVariableAndLiteral',
+    'castParams',
+    'satisfiesParams',
+    'castParamsToAny',
     'anyVariable',
     'stringForJson',
     'recursiveJsonValue',
@@ -100,6 +103,12 @@ describe('variable params and unknown declared types', () => {
 
   it('rejects a variable whose type does not match the parameter', () => {
     expect(diagnosticsFor('stringVariableForInt')).toEqual([
+      'TS004: Type mismatch for age: expected number, got string',
+    ]);
+  });
+
+  it('checks params cast with as', () => {
+    expect(diagnosticsFor('castParamsWrongType')).toEqual([
       'TS004: Type mismatch for age: expected number, got string',
     ]);
   });

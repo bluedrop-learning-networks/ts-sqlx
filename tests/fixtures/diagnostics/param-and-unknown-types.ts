@@ -45,6 +45,10 @@ export const stringVariable = db.one<{ id: string }>("SELECT id FROM users WHERE
 export const nullableVariable = db.one<{ id: string }>("SELECT id FROM users WHERE name = $1", [maybeName]);
 export const optionalVariable = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [maybeAge]);
 export const mixedVariableAndLiteral = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1 AND email LIKE $2", [minAge, "%@example.com"]);
+export const castParams = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [minAge] as number[]);
+export const satisfiesParams = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [minAge] satisfies number[]);
+export const castParamsWrongType = db.one<{ id: string }>("SELECT id FROM users WHERE age = $1", [ageAsText] as string[]);
+export const castParamsToAny = db.one<{ id: string }>("SELECT id FROM users WHERE age = $1", [ageAsText] as any);
 export const anyVariable = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [anything]);
 export const stringVariableForInt = db.one<{ id: string }>("SELECT id FROM users WHERE age = $1", [ageAsText]);
 export const stringForJson = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE jsonb_col = $1::jsonb", [payload]);

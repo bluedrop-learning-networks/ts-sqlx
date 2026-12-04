@@ -109,7 +109,10 @@ export class TsMorphAdapter implements TypeScriptAdapter {
       }
 
       const args: ArgumentInfo[] = node.getArguments().map((arg) => {
-        const elements = Node.isArrayLiteralExpression(arg) ? arg.getElements() : undefined;
+        // `[id] as string[]` and `[id] satisfies unknown[]` still list each param. `[id] as any` turns the check off
+        const list =
+          (Node.isAsExpression(arg) && !arg.getType().isAny()) || Node.isSatisfiesExpression(arg) ? arg.getExpression() : arg;
+        const elements = Node.isArrayLiteralExpression(list) ? list.getElements() : undefined;
         const argType = arg.getType();
         const elementTypes =
           elements && !elements.some((el) => Node.isSpreadElement(el))
