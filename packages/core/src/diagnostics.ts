@@ -9,6 +9,7 @@ import { DbInferrer } from './dbInferrer.js';
 import { extractNullabilityHints } from './hintExtractor.js';
 import { compareTypes, generateTypeAnnotation } from './typeComparator.js';
 import { perf } from './perf.js';
+import { formatParamType, isParamCompatible } from './paramTypes.js';
 
 export class DiagnosticsEngine {
   private queryDetector: QueryDetector;
@@ -172,24 +173,22 @@ export class DiagnosticsEngine {
       inferredColumns = inferred.columns;
 
       // TS004: Type mismatch between TS param types and inferred SQL param types
-      if (indexedParams.length > 0 && query.paramsText && inferred.params.length > 0) {
-        const elementTypes = inferElementTypes(query.paramsText, query.paramsType);
-        if (elementTypes) {
-          for (let i = 0; i < Math.min(elementTypes.length, inferred.params.length); i++) {
-            const inferredParam = inferred.params[i];
-            const tsType = elementTypes[i];
-            if (tsType && !isParamTypeCompatible(tsType, inferredParam.tsType)) {
-              // Find the SQL column name this param is used with
-              const paramColName = findParamColumnName(query.sqlText, i + 1);
-              diagnostics.push({
-                code: 'TS004',
-                severity: 'error',
-                message: paramColName
-                  ? `Type mismatch for ${paramColName}: expected ${inferredParam.tsType}, got ${tsType}`
-                  : `Type mismatch for parameter $${i + 1}: expected ${inferredParam.tsType}, got ${tsType}`,
-                range: query.position,
-              });
-            }
+      const elementTypes = query.paramsElementTypes;
+      if (indexedParams.length > 0 && elementTypes && inferred.params.length > 0) {
+        for (let i = 0; i < Math.min(elementTypes.length, inferred.params.length); i++) {
+          const inferredParam = inferred.params[i];
+          const tsType = elementTypes[i];
+          if (!isParamCompatible(tsType, inferredParam)) {
+            // Find the SQL column name this param is used with
+            const paramColName = findParamColumnName(query.sqlText, i + 1);
+            diagnostics.push({
+              code: 'TS004',
+              severity: 'error',
+              message: paramColName
+                ? `Type mismatch for ${paramColName}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`
+                : `Type mismatch for parameter $${i + 1}: expected ${inferredParam.tsType}, got ${formatParamType(tsType)}`,
+              range: query.position,
+            });
           }
         }
       }
@@ -352,101 +351,6 @@ function splitTopLevel(text: string): string[] {
   }
 
   return parts;
-}
-
-/**
- * Infer element types from params text and/or params type.
- * Tries to determine the TS type of each element in the params array.
- */
-function inferElementTypes(paramsText: string | undefined, paramsType: string | undefined): string[] | undefined {
-  // First try tuple types from TS: [string, number]
-  if (paramsType) {
-    const trimmed = paramsType.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      const inner = trimmed.slice(1, -1).trim();
-      if (inner === '') return [];
-      return splitTopLevel(inner).map(t => t.trim());
-    }
-  }
-
-  // Infer types from literal values in the params text
-  if (paramsText) {
-    const trimmed = paramsText.trim();
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      const inner = trimmed.slice(1, -1).trim();
-      if (inner === '') return [];
-      const elements = splitTopLevel(inner);
-      return elements.map(el => inferLiteralType(el.trim()));
-    }
-  }
-
-  // Fall back to array element type: string[] -> all elements are string
-  if (paramsType) {
-    const match = paramsType.match(/^(\w+)\[\]$/);
-    if (match) {
-      // Can't determine individual element types from a uniform array type
-      return undefined;
-    }
-  }
-
-  return undefined;
-}
-
-/**
- * Infer the TS type of a literal value from its text representation.
- */
-function inferLiteralType(text: string): string {
-  if (text.startsWith('"') || text.startsWith("'") || text.startsWith('`')) {
-    return 'string';
-  }
-  if (text === 'true' || text === 'false') {
-    return 'boolean';
-  }
-  if (text === 'null') {
-    return 'null';
-  }
-  if (text === 'undefined') {
-    return 'undefined';
-  }
-  if (/^-?\d+(\.\d+)?$/.test(text)) {
-    return 'number';
-  }
-  if (text.startsWith('[')) {
-    return 'array';
-  }
-  if (text.startsWith('{')) {
-    return 'object';
-  }
-  return 'unknown';
-}
-
-/**
- * Check if a TS type is compatible with an expected SQL param type.
- */
-function isParamTypeCompatible(tsType: string, expectedType: string): boolean {
-  const normalizedTs = tsType.replace(/\s+/g, '').toLowerCase();
-  const normalizedExpected = expectedType.replace(/\s+/g, '').toLowerCase();
-
-  if (normalizedTs === normalizedExpected) return true;
-
-  // string is compatible with string
-  // number is compatible with number
-  // "not a number" literal type -> string, not compatible with number
-  if (normalizedTs.startsWith('"') || normalizedTs.startsWith("'")) {
-    // String literal type -- compatible with string
-    return normalizedExpected === 'string';
-  }
-
-  if (/^\d+$/.test(normalizedTs)) {
-    // Number literal type -- compatible with number
-    return normalizedExpected === 'number';
-  }
-
-  if (normalizedTs === 'true' || normalizedTs === 'false') {
-    return normalizedExpected === 'boolean';
-  }
-
-  return false;
 }
 
 /**

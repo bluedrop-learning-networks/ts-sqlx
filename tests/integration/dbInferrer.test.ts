@@ -76,6 +76,12 @@ describe('DbInferrer', () => {
     expect(result.columns[1].tsType).toBe('string[]');
   });
 
+  it('infers a numeric[] column as numbers, as node-postgres parses it, and keeps a numeric[] param as strings', async () => {
+    const result = await inferrer.infer('SELECT $1::numeric[] AS vals');
+    expect(result.columns[0].tsType).toBe('number[]');
+    expect(result.params[0].tsType).toBe('string[]');
+  });
+
   it('infers INSERT RETURNING', async () => {
     const result = await inferrer.infer(
       'INSERT INTO users (email, name) VALUES ($1, $2) RETURNING id, created_at'

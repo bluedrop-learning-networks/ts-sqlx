@@ -1,7 +1,9 @@
 import {
   Project,
   Node,
+  type Type,
 } from 'ts-morph';
+import type { ParamTypeMember } from '../../paramTypes.js';
 import type {
   TypeScriptAdapter,
   CallExpressionInfo,
@@ -106,11 +108,28 @@ export class TsMorphAdapter implements TypeScriptAdapter {
         }
       }
 
-      const args: ArgumentInfo[] = node.getArguments().map((arg) => ({
-        position: arg.getStart(),
-        type: arg.getType().getText(),
-        text: arg.getText(),
-      }));
+      // Only the second argument of a call can hold a query's params, so only its elements are described
+      const paramsArg = node.getArguments()[1];
+      const args: ArgumentInfo[] = node.getArguments().map((arg) => {
+        // `[id] as string[]` and `[id] satisfies unknown[]` still list each param. `[id] as any` turns the check off
+        const list =
+          (Node.isAsExpression(arg) && !arg.getType().isAny()) || Node.isSatisfiesExpression(arg) ? arg.getExpression() : arg;
+        const elements = Node.isArrayLiteralExpression(list) ? list.getElements() : undefined;
+        const argType = arg.getType();
+        const elementTypes =
+          arg !== paramsArg
+            ? undefined
+            : elements && !elements.some((el) => Node.isSpreadElement(el))
+              ? elements.map((el) => describeParamType(el.getType()))
+              : argType.isTuple()
+                ? argType.getTupleElements().map(describeParamType)
+                : undefined;
+        return {
+          position: arg.getStart(),
+          text: arg.getText(),
+          elementTypes,
+        };
+      });
 
       const insertTypePosition = expr.getNameNode().getEnd();
 
@@ -211,4 +230,73 @@ export class TsMorphAdapter implements TypeScriptAdapter {
 
     return undefined;
   }
+}
+
+function describeParamType(type: Type): ParamTypeMember[] {
+  const members: ParamTypeMember[] = [];
+  const seen = new Set<string>();
+  const add = (member: ParamTypeMember) => {
+    const key = JSON.stringify(member);
+    if (!seen.has(key)) {
+      seen.add(key);
+      members.push(member);
+    }
+  };
+
+  const visit = (t: Type) => {
+    if (t.isUnion()) {
+      t.getUnionTypes().forEach(visit);
+      return;
+    }
+    if (t.isTypeParameter()) {
+      const constraint = t.getConstraint();
+      if (constraint) {
+        visit(constraint);
+        return;
+      }
+    }
+    if (t.isIntersection()) {
+      // A branded primitive such as `number & { __brand: 'UserId' }` is sent as the primitive
+      const primitive = t.getIntersectionTypes().find(
+        (part) => part.isString() || part.isNumber() || part.isBoolean(),
+      );
+      if (primitive) {
+        visit(primitive);
+        return;
+      }
+    }
+    if (t.isStringLiteral()) {
+      add({ kind: 'string-literal', value: String(t.getLiteralValue()) });
+    } else if (t.isNumberLiteral() || t.isNumber()) {
+      add({ kind: 'type', text: 'number' });
+    } else if (t.isBooleanLiteral() || t.isBoolean()) {
+      add({ kind: 'type', text: 'boolean' });
+    } else if (t.isTemplateLiteral() || t.isString()) {
+      add({ kind: 'type', text: 'string' });
+    } else if (t.isArray() || t.isReadonlyArray()) {
+      const element = t.getArrayElementType() ?? t.getTypeArguments()[0];
+      // An element that holds arrays keeps its printed text. Describing it would never end on `type Json = Json[] | ...`
+      const nested = element && (element.isUnion() ? element.getUnionTypes() : [element]).some((e) => e.isArray() || e.isReadonlyArray());
+      add(
+        element
+          ? { kind: 'array', element: nested ? [{ kind: 'type', text: element.getText() }] : describeParamType(element) }
+          : { kind: 'type', text: typeName(t) },
+      );
+    } else if (t.getProperty('toPostgres')) {
+      // pg-promise and node-postgres send what the value's own toPostgres returns
+      add({ kind: 'type', text: 'any' });
+    } else {
+      add({ kind: 'type', text: typeName(t) });
+    }
+  };
+
+  visit(type);
+  return members;
+}
+
+// A named object type compares by its name: the printed text adds type arguments
+// (`Buffer<ArrayBufferLike>`) and, outside the declaring file, an `import("…")` path
+function typeName(type: Type): string {
+  const name = (type.getAliasSymbol() ?? type.getSymbol())?.getName();
+  return type.isObject() && name && !name.startsWith('__') ? name : type.getText();
 }
