@@ -19,6 +19,7 @@ export class DbInferrer {
   private resolveType(
     pgName: string,
     isArray: boolean,
+    isResult = false,
   ): { tsType: string; importFrom?: string; enumLabels?: string[] } {
     // 1. Manual overrides win
     const override = this.typeOverrides?.get(pgName);
@@ -35,7 +36,8 @@ export class DbInferrer {
     }
 
     // 3. Built-in PG_TO_TS fallback
-    const baseTsType = tsTypeFromPgType(pgName);
+    // node-postgres returns a numeric as a string but parses a numeric[] into numbers
+    const baseTsType = isResult && isArray && pgName === 'numeric' ? 'number' : tsTypeFromPgType(pgName);
     return { tsType: isArray ? `${baseTsType}[]` : baseTsType };
   }
 
@@ -59,7 +61,7 @@ export class DbInferrer {
     });
 
     const columns: InferredColumn[] = info.columns.map((c) => {
-      const resolved = this.resolveType(c.type.name, c.type.isArray);
+      const resolved = this.resolveType(c.type.name, c.type.isArray, true);
       const hint = hints?.get(c.name);
       const nullable =
         hint === 'nullable' ? true : hint === 'not-null' ? false : c.nullable;
