@@ -14,14 +14,15 @@ const fixturePath = path.join(fixturesDir, 'diagnostics/param-and-unknown-types.
 describe('variable params and unknown declared types', () => {
   let dbAdapter: PGLiteAdapter;
   let diagnostics: Diagnostic[];
+  let overrideDiagnostics: Diagnostic[];
   const source = fs.readFileSync(fixturePath, 'utf8');
 
   // Diagnostics whose range starts inside `export const <name> = ...;`
-  const diagnosticsFor = (name: string) => {
+  const diagnosticsFor = (name: string, from: Diagnostic[] = diagnostics) => {
     const start = source.indexOf(`export const ${name} =`);
     expect(start).toBeGreaterThanOrEqual(0);
     const end = source.indexOf(';\n', start);
-    return diagnostics
+    return from
       .filter((d) => d.range.start >= start && d.range.start < end)
       .map((d) => `${d.code}: ${d.message}`);
   };
@@ -34,6 +35,13 @@ describe('variable params and unknown declared types', () => {
     const engine = new DiagnosticsEngine(dbAdapter, tsAdapter);
     await engine.init();
     diagnostics = await engine.analyze(fixturePath);
+    const overrideEngine = new DiagnosticsEngine(
+      dbAdapter,
+      tsAdapter,
+      new Map([['numeric', { tsType: 'Money', importFrom: './money' }]]),
+    );
+    await overrideEngine.init();
+    overrideDiagnostics = await overrideEngine.analyze(fixturePath);
   });
 
   afterAll(async () => {
@@ -69,6 +77,17 @@ describe('variable params and unknown declared types', () => {
     'tupleVariable',
     'asConstTuple',
     'spreadParams',
+    'numberForBigint',
+    'bigintForBigint',
+    'numberForNumeric',
+    'stringForTimestamptz',
+    'isoLiteralForDate',
+    'stringArrayForTimestamptzArray',
+    'genericBufferForBytea',
+    'uint8ArrayForBytea',
+    'emptyArrayLiteral',
+    'emptyArrayFallback',
+    'customTypeFormatting',
   ])(
     'accepts a variable of a matching type: %s',
     (name) => {
@@ -98,6 +117,28 @@ describe('variable params and unknown declared types', () => {
     expect(diagnosticsFor('stringArrayForIntArray')).toEqual([
       'TS004: Type mismatch for int_array: expected number[], got string[]',
     ]);
+  });
+
+  it('rejects a string literal for an int parameter', () => {
+    expect(diagnosticsFor('stringLiteralForInt')).toEqual([
+      'TS004: Type mismatch for regular_int: expected number, got "5"',
+    ]);
+  });
+
+  it('rejects a number for a uuid parameter', () => {
+    expect(diagnosticsFor('numberForUuid')).toEqual([
+      'TS004: Type mismatch for uuid_col: expected string, got number',
+    ]);
+  });
+
+  it('names an imported class without its import path', () => {
+    expect(diagnosticsFor('importedClassForNumeric')).toEqual([
+      'TS004: Type mismatch for numeric_val: expected string, got Money',
+    ]);
+  });
+
+  it('accepts an imported class that a type override maps the parameter to', () => {
+    expect(diagnosticsFor('importedClassForNumeric', overrideDiagnostics)).toEqual([]);
   });
 
   it('rejects a variable typed unknown', () => {

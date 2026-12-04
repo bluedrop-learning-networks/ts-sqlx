@@ -269,12 +269,22 @@ function describeParamType(type: Type): ParamTypeMember[] {
       add({ kind: 'type', text: 'string' });
     } else if (t.isArray() || t.isReadonlyArray()) {
       const element = t.getArrayElementType() ?? t.getTypeArguments()[0];
-      add(element ? { kind: 'array', element: describeParamType(element) } : { kind: 'type', text: t.getText() });
+      add(element ? { kind: 'array', element: describeParamType(element) } : { kind: 'type', text: typeName(t) });
+    } else if (t.getProperty('toPostgres')) {
+      // pg-promise and node-postgres send what the value's own toPostgres returns
+      add({ kind: 'type', text: 'any' });
     } else {
-      add({ kind: 'type', text: t.getText() });
+      add({ kind: 'type', text: typeName(t) });
     }
   };
 
   visit(type);
   return members;
+}
+
+// A named object type compares by its name: the printed text adds type arguments
+// (`Buffer<ArrayBufferLike>`) and, outside the declaring file, an `import("…")` path
+function typeName(type: Type): string {
+  const name = (type.getAliasSymbol() ?? type.getSymbol())?.getName();
+  return type.isObject() && name && !name.startsWith('__') ? name : type.getText();
 }

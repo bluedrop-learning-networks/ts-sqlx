@@ -80,6 +80,32 @@ describe('isParamCompatible', () => {
     expect(isParamCompatible([arr(lit('nope'))], quoteEnumArray)).toBe(false);
   });
 
+  it('accepts the input types the driver sends besides the read type', () => {
+    const int8 = param('int8', 'string');
+    expect(isParamCompatible([t('string')], int8)).toBe(true);
+    expect(isParamCompatible([t('number')], int8)).toBe(true);
+    expect(isParamCompatible([t('bigint')], int8)).toBe(true);
+    expect(isParamCompatible([t('boolean')], int8)).toBe(false);
+    expect(isParamCompatible([t('number')], param('numeric', 'string'))).toBe(true);
+    expect(isParamCompatible([t('number')], param('money', 'string'))).toBe(true);
+    expect(isParamCompatible([t('string')], param('timestamptz', 'Date'))).toBe(true);
+    expect(isParamCompatible([lit('2026-01-01')], param('date', 'Date'))).toBe(true);
+    expect(isParamCompatible([t('number')], param('timestamptz', 'Date'))).toBe(false);
+    expect(isParamCompatible([t('Uint8Array')], param('bytea', 'Buffer'))).toBe(true);
+    expect(isParamCompatible([arr(t('string'))], param('timestamptz', 'Date[]', { isArray: true }))).toBe(true);
+  });
+
+  it('keeps the driver input types when a type override maps the param', () => {
+    const overridden = param('numeric', 'Decimal');
+    expect(isParamCompatible([t('Decimal')], overridden)).toBe(true);
+    expect(isParamCompatible([t('number')], overridden)).toBe(true);
+    expect(isParamCompatible([t('boolean')], overridden)).toBe(false);
+  });
+
+  it('accepts never, the element of an empty array literal', () => {
+    expect(isParamCompatible([arr(t('never'))], intArray)).toBe(true);
+  });
+
   it('accepts anything for json, jsonb and types ts-sqlx cannot map', () => {
     expect(isParamCompatible([t('string')], param('jsonb', 'unknown'))).toBe(true);
     expect(isParamCompatible([t('number')], param('json', 'unknown'))).toBe(true);

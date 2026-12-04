@@ -52,8 +52,20 @@ function elementParam(param: InferredParam): InferredParam {
   };
 }
 
+// Values pg-promise and node-postgres also send for these types, besides the type they read back
+const EXTRA_INPUT_TYPES: Record<string, string[]> = {
+  int8: ['number', 'bigint'],
+  numeric: ['number', 'bigint'],
+  money: ['number'],
+  date: ['string'],
+  timestamp: ['string'],
+  timestamptz: ['string'],
+  bytea: ['Uint8Array'],
+};
+
 function isMemberCompatible(member: ParamTypeMember, param: InferredParam): boolean {
-  if (member.kind === 'type' && member.text === 'any') return true;
+  // `never` has no values, e.g. the element of an empty array literal
+  if (member.kind === 'type' && (member.text === 'any' || member.text === 'never')) return true;
 
   if (param.isArray) {
     return member.kind === 'array' && isParamCompatible(member.element, elementParam(param));
@@ -63,9 +75,9 @@ function isMemberCompatible(member: ParamTypeMember, param: InferredParam): bool
   if (param.enumLabels) {
     return member.kind === 'string-literal' && param.enumLabels.includes(member.value);
   }
-  if (member.kind === 'string-literal') return param.tsType === 'string';
-
-  return member.text.toLowerCase() === param.tsType.toLowerCase();
+  const accepted = [param.tsType, ...(EXTRA_INPUT_TYPES[param.pgType] ?? [])].map((a) => a.toLowerCase());
+  const text = member.kind === 'string-literal' ? 'string' : member.text.toLowerCase();
+  return accepted.includes(text);
 }
 
 /**

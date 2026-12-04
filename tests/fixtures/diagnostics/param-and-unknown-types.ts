@@ -1,5 +1,6 @@
 // Fixtures for TS004 with variable params and TS010 with `unknown` declared types
 import { db } from "../db";
+import { Money } from "./money";
 
 declare const minAge: number;
 declare const emailPattern: string;
@@ -25,6 +26,15 @@ declare const readonlyAges: readonly number[];
 declare const when: Date;
 declare const whens: Date[];
 declare const tupleParams: [number, string];
+// Generic like Buffer in @types/node 22+
+declare class Buffer<T = ArrayBufferLike> { private readonly storage: T; }
+declare const bytes: Buffer;
+declare const byteArray: Uint8Array;
+declare const isoDate: string;
+declare const bigId: bigint;
+declare const money: Money;
+declare const maybeAgesOrNothing: number[] | undefined;
+declare const formatted: { toPostgres: () => string; rawType: true };
 
 export const numberVariable = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [minAge]);
 export const stringVariable = db.one<{ id: string }>("SELECT id FROM users WHERE email LIKE $1", [emailPattern]);
@@ -58,6 +68,20 @@ export const asConstTuple = db.one<{ id: string }>("SELECT id FROM users WHERE a
 export const spreadParams = db.one<{ id: string }>("SELECT id FROM users WHERE age > $1", [...ages]);
 export const numberForTimestamptzArray = db.one<{ x: boolean | null }>("SELECT now() = ANY($1::timestamptz[]) AS x", [42]);
 export const stringArrayForIntArray = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE int_array = $1", [["a"]]);
+export const numberForBigint = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE big_int = $1", [minAge]);
+export const bigintForBigint = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE big_int = $1", [bigId]);
+export const numberForNumeric = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE numeric_val = $1", [1.5]);
+export const stringForTimestamptz = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE timestamptz_col > $1", [isoDate]);
+export const isoLiteralForDate = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE date_col = $1", ["2026-01-01"]);
+export const stringArrayForTimestamptzArray = db.one<{ x: boolean | null }>("SELECT now() = ANY($1::timestamptz[]) AS x", [[isoDate]]);
+export const genericBufferForBytea = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE bytes = $1", [bytes]);
+export const uint8ArrayForBytea = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE bytes = $1", [byteArray]);
+export const emptyArrayLiteral = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE int_array = $1", [[]]);
+export const emptyArrayFallback = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE int_array = $1", [maybeAgesOrNothing ?? []]);
+export const customTypeFormatting = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE regular_int = $1", [formatted]);
+export const importedClassForNumeric = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE numeric_val = $1", [money]);
+export const stringLiteralForInt = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE regular_int = $1", ["5"]);
+export const numberForUuid = db.one<{ id: number }>("SELECT id FROM type_showcase WHERE uuid_col = $1", [minAge]);
 export const unknownVariable = db.one<{ id: string }>("SELECT id FROM users WHERE age = $1", [untyped]);
 
 export const nullableJsonAsUnknown = db.one<{ json_col: unknown }>("SELECT json_col FROM type_showcase WHERE id = $1", [1]);

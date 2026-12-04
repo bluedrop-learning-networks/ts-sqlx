@@ -398,13 +398,11 @@ function inferLiteralType(text: string): ParamTypeMember[] {
   if (/^-?\d+(\.\d+)?$/.test(text)) {
     return [{ kind: 'type', text: 'number' }];
   }
-  if (text.startsWith('[')) {
-    return [{ kind: 'type', text: 'array' }];
-  }
   if (text.startsWith('{')) {
     return [{ kind: 'type', text: 'object' }];
   }
-  return [{ kind: 'type', text: 'unknown' }];
+  // Identifiers and nested arrays carry no type in their text, so they are not checked
+  return [{ kind: 'type', text: 'any' }];
 }
 
 /**
