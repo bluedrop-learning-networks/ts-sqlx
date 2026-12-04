@@ -108,6 +108,8 @@ export class TsMorphAdapter implements TypeScriptAdapter {
         }
       }
 
+      // Only the second argument of a call can hold a query's params, so only its elements are described
+      const paramsArg = node.getArguments()[1];
       const args: ArgumentInfo[] = node.getArguments().map((arg) => {
         // `[id] as string[]` and `[id] satisfies unknown[]` still list each param. `[id] as any` turns the check off
         const list =
@@ -115,11 +117,13 @@ export class TsMorphAdapter implements TypeScriptAdapter {
         const elements = Node.isArrayLiteralExpression(list) ? list.getElements() : undefined;
         const argType = arg.getType();
         const elementTypes =
-          elements && !elements.some((el) => Node.isSpreadElement(el))
-            ? elements.map((el) => describeParamType(el.getType()))
-            : argType.isTuple()
-              ? argType.getTupleElements().map(describeParamType)
-              : undefined;
+          arg !== paramsArg
+            ? undefined
+            : elements && !elements.some((el) => Node.isSpreadElement(el))
+              ? elements.map((el) => describeParamType(el.getType()))
+              : argType.isTuple()
+                ? argType.getTupleElements().map(describeParamType)
+                : undefined;
         return {
           position: arg.getStart(),
           type: arg.getType().getText(),
