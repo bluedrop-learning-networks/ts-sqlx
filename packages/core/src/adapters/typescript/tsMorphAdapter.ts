@@ -126,7 +126,6 @@ export class TsMorphAdapter implements TypeScriptAdapter {
                 : undefined;
         return {
           position: arg.getStart(),
-          type: arg.getType().getText(),
           text: arg.getText(),
           elementTypes,
         };

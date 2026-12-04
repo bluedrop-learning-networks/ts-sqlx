@@ -37,7 +37,6 @@ export interface QueryCallInfo {
   paramsArgIndex: number | undefined;
   sqlText: string | undefined;
   declaredResultType: string | undefined;
-  paramsType: string | undefined;
   paramsText: string | undefined;
   /** Type of each element when the params argument is an array literal without spreads. */
   paramsElementTypes?: ParamTypeMember[][];
