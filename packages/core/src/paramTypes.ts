@@ -75,8 +75,11 @@ function isMemberCompatible(member: ParamTypeMember, param: InferredParam): bool
   if (param.enumLabels) {
     return member.kind === 'string-literal' && param.enumLabels.includes(member.value);
   }
-  const accepted = [param.tsType, ...(EXTRA_INPUT_TYPES[param.pgType] ?? [])].map((a) => a.toLowerCase());
-  const text = member.kind === 'string-literal' ? 'string' : member.text.toLowerCase();
+  // A named type is described by its bare name, so an override such as `Buffer<ArrayBufferLike>` or `Money.Amount`
+  // must match `Buffer` or `Amount`
+  const bareName = (text: string) => text.replace(/<.*>$/, '').split('.').pop()!.toLowerCase();
+  const accepted = [param.tsType, ...(EXTRA_INPUT_TYPES[param.pgType] ?? [])].map(bareName);
+  const text = member.kind === 'string-literal' ? 'string' : bareName(member.text);
   return accepted.includes(text);
 }
 

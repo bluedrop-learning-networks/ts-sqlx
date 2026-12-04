@@ -49,6 +49,12 @@ describe('isParamCompatible', () => {
     expect(isParamCompatible([t('any')], int4)).toBe(true);
   });
 
+  it('matches a type override written with type arguments or a namespace', () => {
+    expect(isParamCompatible([t('Buffer')], param('bytea', 'Buffer<ArrayBufferLike>'))).toBe(true);
+    expect(isParamCompatible([t('Amount')], param('numeric', 'Money.Amount'))).toBe(true);
+    expect(isParamCompatible([t('Date')], param('bytea', 'Buffer<ArrayBufferLike>'))).toBe(false);
+  });
+
   it('accepts a string literal for text, whatever it contains', () => {
     expect(isParamCompatible([lit('a|b')], text)).toBe(true);
     expect(isParamCompatible([lit('%foo | bar%')], text)).toBe(true);
